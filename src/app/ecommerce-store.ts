@@ -8,6 +8,7 @@ import {
   withState,
 } from '@ngrx/signals';
 import { produce } from 'immer';
+import { CartItem } from './models/cart';
 import { Product } from './models/product';
 import { Toaster } from './services/toaster';
 
@@ -15,6 +16,7 @@ export type EcommerceState = {
   products: Product[];
   category: string; // Categoria seleccionada
   whishListItems: Product[]; // Lista de deseos
+  cartItems: CartItem[]; // Articulos del carrito
 };
 
 export const EcommerceStore = signalStore(
@@ -251,10 +253,11 @@ export const EcommerceStore = signalStore(
     ],
     category: 'all',
     whishListItems: [],
+    cartItems: [],
   } as EcommerceState),
 
   // ######### Genera un nuevo estado(filteredProducts y wishlistCount) a partir de otro
-  withComputed(({ category, products, whishListItems }) => ({
+  withComputed(({ category, products, whishListItems, cartItems }) => ({
     filteredProducts: computed(() => {
       return category() === 'all'
         ? products()
@@ -262,6 +265,7 @@ export const EcommerceStore = signalStore(
     }),
 
     wishlistCount: computed(() => whishListItems().length),
+    cartCount: computed(() => cartItems().reduce((acc, item) => acc + item.quantity, 0)),
   })),
 
   // ######### Métodos para modificar el estado: 'setCategory' y otros más...
@@ -293,6 +297,64 @@ export const EcommerceStore = signalStore(
 
     clearWishlist: () => {
       patchState(store, { whishListItems: [] });
+    },
+
+    addTocart: (product: Product, quantity = 1) => {
+      const existingItemIndex = store.cartItems().findIndex((i) => i.product.id == product.id);
+
+      const updatedCartItems = produce(store.cartItems(), (draft) => {
+        if (existingItemIndex !== -1) {
+          draft[existingItemIndex].quantity += quantity;
+          return;
+        }
+        // No esta en el carrito, lo agregamos
+        draft.push({ product, quantity });
+      });
+
+      patchState(store, { cartItems: updatedCartItems }); // parchamos/actualizamos el estado
+      toaster.success(
+        existingItemIndex >= 0 ? 'Product   added again' : 'Product added to the cart',
+      );
+    },
+
+    // Modifica la cantidad de productos del carrito
+    setItemQuantity(params: { productId: string; quantity: number }) {
+      const index = store.cartItems().findIndex((c) => c.product.id === params.productId);
+      const updated = produce(store.cartItems(), (draft) => {
+        draft[index].quantity = params.quantity;
+      });
+
+      patchState(store, { cartItems: updated });
+    },
+
+    addAllWishlistToCart: () => {
+      const updatedCartItems = produce(store.cartItems(), (draft) => {
+        store.whishListItems().forEach((p) => {
+          // el producto de la lista de deseos no esta en el carrito
+          if (!draft.find((c) => c.product.id === p.id)) {
+            draft.push({ product: p, quantity: 1 });
+          }
+        });
+      });
+
+      patchState(store, { cartItems: updatedCartItems, whishListItems: [] });
+    },
+
+    moveToWishlist: (product: Product) => {
+      const updatedCartItems = store.cartItems().filter((p) => p.product.id !== product.id);
+      const updatedWishlistItems = produce(store.whishListItems(), (draft) => {
+        if (!draft.find((p) => p.id === product.id)) {
+          draft.push(product);
+        }
+      });
+
+      patchState(store, { cartItems: updatedCartItems, whishListItems: updatedWishlistItems });
+    },
+
+    removeFromCart: (product: Product) => {
+      patchState(store, {
+        cartItems: store.cartItems().filter((p) => p.product.id !== product.id),
+      });
     },
   })),
 );

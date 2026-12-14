@@ -1,7 +1,8 @@
-import { Component, input, output } from '@angular/core';
-import { MatButton, MatIconButton } from '@angular/material/button';
+import { Component, inject, input } from '@angular/core';
+import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { Product } from '../../models/product';
+import { EcommerceStore } from '../../ecommerce-store';
 
 @Component({
   selector: 'app-product-card',
@@ -38,7 +39,7 @@ import { Product } from '../../models/product';
           <button
             matButton="filled"
             class="flex items-center gap-2"
-            (click)="addToCartClicked.emit(product())"
+            (click)="store.addTocart(product())"
           >
             <mat-icon>shopping_cart</mat-icon>
             Add to Cart
@@ -52,5 +53,5 @@ import { Product } from '../../models/product';
 export class ProductCard {
   product = input.required<Product>();
 
-  addToCartClicked = output<Product>();
+  store = inject(EcommerceStore);
 }
